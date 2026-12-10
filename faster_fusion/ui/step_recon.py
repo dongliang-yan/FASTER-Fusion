@@ -7,7 +7,8 @@ whether the SIVV block is shown:
   cf   sources Velocity (signed, cm/s) and Speed (|v|); Keep |v| rejects on speed;
        Bar +/- is the scale; SIVV flow rate through a constant-range surface
   swe  sources Quality and Velocity (m/s); Keep rejects velocity, with Margin
-       grown round the high side
+       grown round the high side; the lesion search of SWE_Processing (its
+       volume, boundary and shear-wave speed), in the Lesion tab
 """
 from __future__ import annotations
 
@@ -20,6 +21,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from scipy import ndimage
 
 from ..core import decode, io, recon
+from ..core.lesion import find_lesion
 from ..core.mlcompat import imresize3, mround
 from ..core.sector import SectorGrid
 from .widgets import (ElideLabel, BACKGROUNDS, MAGENTA, Busy, CurvePlot, ImagePanel, Spin, Volume3D, alert,
@@ -101,6 +103,7 @@ class StepReconPage(QtWidgets.QWidget):
         self.mirror = DEF_MIRROR
         self.busy = False
         self.sivv = {"depth": float("nan"), "n": 2, "show": True, "prof": None, "at": None}
+        self.lesion = None
         self._build()
         self._refresh()
 
@@ -325,7 +328,12 @@ class StepReconPage(QtWidgets.QWidget):
             self.tabs.setMaximumHeight(230)
             rl.addWidget(self.tabs)
         else:
-            rl.addWidget(disp)
+            self.tabs = QtWidgets.QTabWidget()
+            self.tabs.setDocumentMode(True)
+            self.tabs.addTab(disp, "3-D display")
+            self.tabs.addTab(self._build_lesion(), "Lesion volume")
+            self.tabs.setMaximumHeight(230)
+            rl.addWidget(self.tabs)
         self._rl = rl
         mid.addWidget(right, 13)
 
@@ -420,6 +428,61 @@ class StepReconPage(QtWidgets.QWidget):
         lay.addWidget(self.ax_q, 12)
         return gb
 
+    def _build_lesion(self):
+        gb = QtWidgets.QWidget()
+        lay = QtWidgets.QHBoxLayout(gb)
+        lay.setContentsMargins(4, 2, 4, 2)
+        c = QtWidgets.QGridLayout()
+        c.setVerticalSpacing(3)
+        self.bt_lesion = QtWidgets.QPushButton("Find lesion")
+        f = self.bt_lesion.font(); f.setBold(True); self.bt_lesion.setFont(f)
+        self.bt_lesion.setToolTip(
+            "Find the inclusion in the shear-wave speed volume, as in the FASTER-AIR paper "
+            "(SWE_Processing): drop reverberation (a patch seeded over 5 m/s, followed to its edge, "
+            "grown 1 mm), fit a blurred sphere to find it, take the joined area Edge % of the way "
+            "from the local background to the lesion, trim what sticks out, count the voxels. "
+            "Runs on the raw Velocity at 0.25 mm voxels - Keep and the display settings do not "
+            "change it.")
+        self.bt_lesion.clicked.connect(self.run_lesion)
+        self.dd_lpol = QtWidgets.QComboBox(); self.dd_lpol.addItems(["auto", "stiffer", "softer"])
+        self.dd_lpol.setToolTip("Is the lesion faster (stiffer) or slower (softer) than its background? "
+                                "auto fits both and keeps the better fit.")
+        etip = ("Where the boundary goes: the share of the way from the local background speed to the "
+                "lesion's own level. 60% is what the paper used.")
+        self.sp_ledge = Spin(10, 95, 60, 5, integer=True, suffix=" %", tip=etip)
+        ttip = "Cut off anything joined to the lesion through a neck narrower than this, mm. 0 keeps all."
+        self.sp_ltrim = Spin(0, 20, 6, 0.5, 1, tip=ttip)
+        self.cb_lshow = QtWidgets.QCheckBox("Show in 3-D"); self.cb_lshow.setChecked(True)
+        self.cb_lshow.toggled.connect(lambda v: self._surface3d())
+        for w in (self.dd_lpol, self.sp_ledge, self.sp_ltrim, self.cb_lshow):
+            f2 = w.font(); f2.setBold(False); w.setFont(f2)
+        c.addWidget(self.bt_lesion, 0, 0, 1, 2)
+        c.addWidget(label("Lesion is"), 1, 0); c.addWidget(self.dd_lpol, 1, 1)
+        c.addWidget(label("Edge", etip), 2, 0); c.addWidget(self.sp_ledge, 2, 1)
+        c.addWidget(label("Trim mm", ttip), 3, 0); c.addWidget(self.sp_ltrim, 3, 1)
+        c.addWidget(self.cb_lshow, 4, 0, 1, 2)
+        c.setRowStretch(5, 1)
+        wc = QtWidgets.QWidget(); wc.setLayout(c); wc.setFixedWidth(170)
+        lay.addWidget(wc)
+        r = QtWidgets.QVBoxLayout()
+        r.setSpacing(1)
+        self.lb_lvol = QtWidgets.QLabel("–  mm³")
+        self.lb_lsws = QtWidgets.QLabel("–  m/s")
+        for w, sz in ((self.lb_lvol, 17), (self.lb_lsws, 14)):
+            fq = w.font(); fq.setPointSize(sz); fq.setBold(True); w.setFont(fq)
+        self.lb_linfo = QtWidgets.QLabel("Load a set and a calibration, then press Find lesion.")
+        self.lb_linfo.setWordWrap(True)
+        self.lb_linfo.setAlignment(QtCore.Qt.AlignTop | QtCore.Qt.AlignLeft)
+        fi = self.lb_linfo.font(); fi.setPointSize(10); self.lb_linfo.setFont(fi)
+        self.lb_linfo.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
+        r.addWidget(self.lb_lvol); r.addWidget(self.lb_lsws); r.addWidget(self.lb_linfo, 1)
+        wr = QtWidgets.QWidget(); wr.setLayout(r)
+        lay.addWidget(wr, 12)
+        self.ax_les = ImagePanel("Through the lesion", "Lateral (mm)", "Depth (mm)", lock_aspect=True)
+        self.ax_les.setToolTip("Shear-wave speed through the lesion's centre, with its boundary")
+        lay.addWidget(self.ax_les, 9)
+        return gb
+
     # ================================================================ selection
     def _start_dir(self):
         return self.data_dir or self.data_root or os.path.expanduser("~")
@@ -502,6 +565,7 @@ class StepReconPage(QtWidgets.QWidget):
         self.z0, self.mirror = self.sp_z0.value(), self.sp_mirror.value()
         self.rec, self.vol, self.volB, self.shown = None, {}, None, ""
         self.sivv["prof"], self.sivv["at"] = None, None
+        self._lesion_clear()
         if self.src_name not in self.src:
             self.src_name = list(self.src)[-1]
         self.tv = {}
@@ -1056,25 +1120,12 @@ class StepReconPage(QtWidgets.QWidget):
             dsub = zmm[rows - 1] - self.mirror
             g = SectorGrid(a, dsub, lam)
             in_box = (lat >= cc[0]) & (lat <= cc[-1])
-            Tn = self.t_for(name)
-            nL = lat.size
-            vol = np.full((g.zz.size, nL, g.yy.size), np.nan, np.float32)
-            bvol = np.zeros((g.zz.size, nL, g.yy.size), np.float32) if needB else None
-            chunk = 12
-            for s in range(0, nL, chunk):
-                if dlg.cancelled:
-                    self._set_status("display3D cancelled.")
-                    return
-                sel = np.arange(s, min(nL, s + chunk))
-                li = lat[sel] - 1
-                if needB:
-                    G = src.grey[np.ix_(rows - 1, li, pos)].astype(float).transpose(0, 2, 1)
-                    bvol[:, sel, :] = g.apply(G).transpose(0, 2, 1)
-                sb = sel[in_box[sel]]
-                if sb.size:
-                    T = Tn[np.ix_(rows - 1, lat[sb] - 1, pos)].astype(float).transpose(0, 2, 1)
-                    vol[:, sb, :] = recon.sweep_values(T, g).transpose(0, 2, 1)
-                dlg(0.8 * (sel[-1] + 1) / nL, f"{name}: lateral line {sel[-1] + 1} of {nL}")
+            out = self._sweep(self.t_for(name), src.grey if needB else None, g, rows, lat, in_box, pos,
+                              dlg, 0.0, 0.8, name)
+            if out is None:
+                self._set_status("display3D cancelled.")
+                return
+            vol, bvol = out
             vox3 = [float(np.mean(np.diff(g.zz))), dxe, float(np.mean(np.diff(g.yy)))]
             if needB:
                 self.volB = {"b": bvol, "vox": vox3, "iso": None, "key": self.sp_vox.value()}
@@ -1105,6 +1156,30 @@ class StepReconPage(QtWidgets.QWidget):
             self._set_status(f"{name} box (lateral lines {Vn['lat'][0]}:{Vn['lat'][-1]}), voxel "
                              f"{Vn['vox'][0]:.3f} x {Vn['vox'][1]:.3f} x {Vn['vox'][2]:.3f} mm. "
                              "Drag it, or use the slider.")
+
+    @staticmethod
+    def _sweep(Tn, grey, g, rows, lat, in_box, pos, dlg, f0, f1, what):
+        """Sweep lateral lines LAT (1-based) of the stack into the sector grid G:
+        the values of Tn inside the box, and the B-mode GREY everywhere if given.
+        None if the dialog was cancelled."""
+        nL = lat.size
+        vol = np.full((g.zz.size, nL, g.yy.size), np.nan, np.float32)
+        bvol = np.zeros((g.zz.size, nL, g.yy.size), np.float32) if grey is not None else None
+        chunk = 12
+        for s in range(0, nL, chunk):
+            if dlg.cancelled:
+                return None
+            sel = np.arange(s, min(nL, s + chunk))
+            li = lat[sel] - 1
+            if grey is not None:
+                G = grey[np.ix_(rows - 1, li, pos)].astype(float).transpose(0, 2, 1)
+                bvol[:, sel, :] = g.apply(G).transpose(0, 2, 1)
+            sb = sel[in_box[sel]]
+            if sb.size:
+                T = Tn[np.ix_(rows - 1, lat[sb] - 1, pos)].astype(float).transpose(0, 2, 1)
+                vol[:, sb, :] = recon.sweep_values(T, g).transpose(0, 2, 1)
+            dlg(f0 + (f1 - f0) * (sel[-1] + 1) / nL, f"{what}: lateral line {sel[-1] + 1} of {nL}")
+        return vol, bvol
 
     def _iso_frame(self, Vn, sz):
         """Spacing and origin (depth, lateral, elevation) of the isotropic grid."""
@@ -1214,6 +1289,9 @@ class StepReconPage(QtWidgets.QWidget):
         self._draw_map(); self._paint2d(); self._rerender()
         if self.mode == "cf":
             self._draw_sivv()
+        elif self.lesion is not None and self.lesion["L"].ok:
+            self._lesion_slice()
+            self._lesion3d()
 
     def _b_changed(self):
         if self.sp_bhi.value() <= self.sp_blo.value():
@@ -1228,6 +1306,7 @@ class StepReconPage(QtWidgets.QWidget):
         self._refresh()
 
     def _invalidate(self, msg):
+        self._lesion_clear()
         self.vol, self.volB = {}, None
         if self.view.active:
             self.view.clear(msg)
@@ -1419,6 +1498,7 @@ class StepReconPage(QtWidgets.QWidget):
 
     def _surface3d(self):
         if self.mode != "cf":
+            self._lesion3d()
             return
         at, P = self.sivv["at"], self.sivv["prof"]
         have = (self.sivv["show"] and at is not None and P is not None and self.view.active
@@ -1434,6 +1514,165 @@ class StepReconPage(QtWidgets.QWidget):
         k = np.arange(71)
         faces = np.r_[np.c_[k, k + 1, 72 + k], np.c_[k + 1, 73 + k, 72 + k]]
         self.view.set_surface("sivv", pts, faces)
+
+    # ================================================================ the lesion (SWE)
+    LESION_VOX = 0.25            # mm, the voxel of the paper's volumes
+
+    def run_lesion(self):
+        """Reconstruct the raw Velocity at 0.25 mm and find the lesion in it."""
+        if self.busy or self.mode != "swe":
+            return
+        if not self._have() or self.cal is None or "Velocity" not in self.src:
+            alert(self, "No lesion to find", "Load an SWE set and pick a calibration first.")
+            return
+        self.busy = True
+        self._refresh()
+        dlg = Busy(self, "Find lesion", "Reconstructing the speed volume", cancelable=True)
+        try:
+            ang, valid = self.angles()
+            pos = np.flatnonzero(valid)
+            if pos.size < 2:
+                raise ValueError("Fewer than two positions have an angle.")
+            src = self.src["Velocity"]
+            zmm, iz, _ = self._geom()
+            anyM = src.mask.any(axis=2)
+            cc = np.flatnonzero(anyM.any(axis=0)) + 1
+            if cc.size == 0:
+                raise ValueError("The Velocity box is empty.")
+            vox = self.LESION_VOX
+            step = max(1, int(mround(vox / self.dx)))
+            lat = np.arange(1, src.t.shape[1] + 1, step)
+            lat = lat[(lat >= cc[0]) & (lat <= cc[-1])]        # only the box holds speeds
+            rows = np.arange(iz, src.t.shape[0] + 1)
+            g = SectorGrid(ang[pos], zmm[rows - 1] - self.mirror, 4 * vox)
+            out = self._sweep(src.t, None, g, rows, lat, np.ones(lat.size, bool), pos, dlg, 0.0, 0.4,
+                              "Velocity")
+            if out is None:
+                self._set_status("Find lesion cancelled.")
+                return
+            sc = self.scale["Velocity"]
+            vel = sc[0] + out[0].astype(float) * (sc[1] - sc[0])
+            pol = {"auto": "auto", "stiffer": "stiff", "softer": "soft"}[self.dd_lpol.currentText()]
+            L = find_lesion(vel, g.zz + self.mirror, (lat - 1) * self.dx, g.yy, polarity=pol,
+                            delta_pct=self.sp_ledge.value(), trim_mm=self.sp_ltrim.value(),
+                            progress=lambda f, m: dlg(0.4 + 0.6 * f, m))
+            self.lesion = {"L": L, "vel": vel[L.crop], "vox": [float(np.median(np.diff(L.z))),
+                                                            step * self.dx, float(np.median(np.diff(L.y)))]}
+        except Exception as e:
+            self.lesion = None
+            alert(self, "Find lesion failed", str(e))
+            return
+        finally:
+            dlg.close()
+            self.busy = False
+            self._refresh()
+        self._lesion_show()
+
+    def _lesion_clear(self):
+        if self.mode != "swe" or not hasattr(self, "lb_lvol"):
+            return
+        self.lesion = None
+        self.lb_lvol.setText("–  mm³"); self.lb_lsws.setText("–  m/s")
+        self.lb_lsws.setStyleSheet("")
+        self.lb_linfo.setText("Press Find lesion.")
+        self.ax_les.img.clear(); self.ax_les.clear_tag("edge")
+        if self.view.plotter is not None:
+            self.view._remove("lesion")
+
+    def _lesion_show(self):
+        L = self.lesion["L"]
+        if not L.ok:
+            self.lb_lvol.setText("no lesion"); self.lb_lsws.setText("–  m/s")
+            self.lb_linfo.setText(f"<span style='color:#c0392b'>{L.note}</span>")
+            self._set_status("Find lesion: " + L.note)
+            self._lesion3d()
+            return
+        v = self.lesion["vox"]
+        s = L.sws
+        stiff = L.polarity == "stiff"
+        self.lb_lvol.setText(f"{L.volume_mm3:.1f}  mm³")
+        self.lb_lsws.setText(f"{s['value']:.2f} ± {s['std']:.2f}  m/s")
+        lines = [
+            f"{s['voxels']:,} voxels  ·  sphere-equivalent {L.diameter_mm:.2f} mm",
+            f"median over the {s['core_mm']:g} mm core ± SD  ·  E {s['E_kPa']:.1f} kPa",
+            f"{'stiffer' if stiff else 'softer'} than its {L.background:.2f} m/s background (×{s['ratio']:.2f})",
+            f"edge {L.delta_v:.2f} m/s {'above' if stiff else 'below'} it ({self.sp_ledge.ival()}%)"
+            + (f"  ·  {L.trim['removed_mm3']:.0f} mm³ trimmed" if L.trim.get("removed_mm3", 0) > 0 else ""),
+            f"centre: depth {L.centroid_mm[0]:.1f}, lateral {L.centroid_mm[1]:.1f}, elev. {L.centroid_mm[2]:.1f} mm",
+            f"voxel {v[0]:.3f} × {v[1]:.3f} × {v[2]:.3f} mm  ·  reverberation out: {100 * L.reverb_fraction:.0f}%",
+        ]
+        warn = []
+        if L.note:
+            warn.append(L.note)
+        if L.touches_edge:
+            warn.append("It touches the edge of the measured box, so its volume is a lower bound.")
+        txt = "<br>".join(lines)
+        if warn:
+            txt += "<br><span style='color:#c0392b'>" + " ".join(warn) + "</span>"
+        self.lb_linfo.setText(txt)
+        self._lesion_slice()
+        self._lesion3d()
+        self._set_status(f"Lesion: {L.volume_mm3:.1f} mm³ ({s['voxels']} voxels, sphere-equivalent "
+                         f"{L.diameter_mm:.2f} mm), shear-wave speed {s['value']:.3f} ± {s['std']:.3f} m/s "
+                         f"over the core, {'stiffer' if stiff else 'softer'} than its "
+                         f"{L.background:.2f} m/s background.")
+
+    @staticmethod
+    def _lesion_colour():
+        return (1.0, 0.78, 0.05)          # gold: apart from every colour of the speed map
+
+    def _lesion_slice(self):
+        L = self.lesion["L"]
+        V = self.lesion["vel"]
+        ky = int(np.argmin(np.abs(L.y - L.centroid_mm[2])))
+        sl = V[:, :, ky]
+        rng, cm = self.range["Velocity"], self.src["Velocity"].cmap
+        u = (sl - rng[0]) / max(rng[1] - rng[0], 1e-9)
+        ok = np.isfinite(u)
+        rgb = np.full(sl.shape + (3,), 0.86)
+        rgb[ok] = cm[np.clip(np.round(255 * u[ok]), 0, 255).astype(int)]
+        ax = self.ax_les
+        ax.clear_tag("edge")
+        ax.show_image(rgb, L.x[0], L.x[-1], L.z[0], L.z[-1])
+        dz, dx = L.z[1] - L.z[0], L.x[1] - L.x[0]
+        import pyqtgraph as pg
+        m = np.pad(L.mask[:, :, ky].T.astype(float), 1)
+        for path in pg.functions.isocurve(m, 0.5, connected=True):
+            pth = np.asarray(path, float) - 1
+            ax.line("edge", L.x[0] + pth[:, 0] * dx, L.z[0] + pth[:, 1] * dz, color=(255, 199, 13), width=2.2)
+        ax.set_title(f"Elevation {L.y[ky]:.1f} mm")
+        ax.getViewBox().setRange(QtCore.QRectF(L.centroid_mm[1] - 12, L.centroid_mm[0] - 12, 24, 24), padding=0)
+
+    def _lesion3d(self):
+        v = self.view
+        if v.plotter is None:
+            return
+        v._remove("lesion")
+        L = self.lesion["L"] if self.lesion else None
+        show = L is not None and L.ok and self.cb_lshow.isChecked() and v.active and bool(self.shown)
+        # the speed volume is drawn over the surface (its own voxels are the lesion), so
+        # while the lesion is shown it sits on the B-mode alone, as in the paper's figure
+        flow = v.actors.get("flow")
+        if flow is not None:
+            flow.SetVisibility(not show)
+        if not show:
+            v.plotter.render()
+            return
+        import pyvista as pv
+        M = np.pad(L.mask, 1).astype(np.float32)
+        M = ndimage.gaussian_filter(M, 0.7)                 # rounds off the voxel steps only
+        d = self.lesion["vox"]
+        grid = pv.ImageData(dimensions=(M.shape[1], M.shape[2], M.shape[0]),
+                            spacing=(d[1], d[2], d[0]),
+                            origin=(L.x[0] - d[1], L.y[0] - d[2], L.z[0] - d[0]))
+        grid.point_data["m"] = M.transpose(1, 2, 0).ravel(order="F")
+        surf = grid.contour([0.5], scalars="m")
+        if surf.n_points == 0:
+            v.plotter.render()
+            return
+        v.actors["lesion"] = v.plotter.add_mesh(surf, color=self._lesion_colour(), smooth_shading=True,
+                                                specular=0.3, ambient=0.25, opacity=1.0, render=False)
+        v.plotter.render()
 
     # ================================================================ housekeeping
     def _box_text(self, s: Source):
@@ -1463,6 +1702,7 @@ class StepReconPage(QtWidgets.QWidget):
                 w.setEnabled(q and not busy)
         else:
             self.sp_margin.setEnabled(have and not busy)
+            self.bt_lesion.setEnabled(have and self.cal is not None and "Velocity" in self.src and not busy)
         for w in (self.dd_bstyle, self.sp_blo, self.sp_bhi, self.sp_bopa, self.sp_vox):
             w.setEnabled(self.full)
         self.bt_go.setEnabled(have and self.cal is not None and self.rec is not None and not busy)

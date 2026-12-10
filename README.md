@@ -21,8 +21,8 @@ Python needed to run it.
 
 | | |
 |---|---|
-| **Windows 10/11** | [**FASTER-Fusion-1.2.2-Setup.exe**](https://github.com/dongliang-yan/FASTER-Fusion/releases/latest): the installer; it adds a Start Menu entry and an optional Desktop shortcut.<br>Or the portable [`-Windows.zip`](https://github.com/dongliang-yan/FASTER-Fusion/releases/latest): unzip anywhere and run `FASTER Fusion.exe`. |
-| **macOS (Apple silicon)** | [**FASTER-Fusion-1.2.2-macOS.dmg**](https://github.com/dongliang-yan/FASTER-Fusion/releases/latest): open it and drag **FASTER Fusion** to Applications. |
+| **Windows 10/11** | [**FASTER-Fusion-1.3.0-Setup.exe**](https://github.com/dongliang-yan/FASTER-Fusion/releases/latest): the installer; it adds a Start Menu entry and an optional Desktop shortcut.<br>Or the portable [`-Windows.zip`](https://github.com/dongliang-yan/FASTER-Fusion/releases/latest): unzip anywhere and run `FASTER Fusion.exe`. |
+| **macOS (Apple silicon)** | [**FASTER-Fusion-1.3.0-macOS.dmg**](https://github.com/dongliang-yan/FASTER-Fusion/releases/latest): open it and drag **FASTER Fusion** to Applications. |
 
 All downloads are on the **[Releases page](https://github.com/dongliang-yan/FASTER-Fusion/releases/latest)**.
 
@@ -58,7 +58,7 @@ different angle. Two steps turn those slices into a volume:
 <p align="center"><sub><b>B-mode.</b> Click a sweep block on the cine map, check the 2-D frame, then render it: here the three hypoechoic targets of the CIRS phantom. Reads Siemens DICOM and Verasonics IQ.</sub></p>
 
 <p align="center"><img src="docs/img/swe.png" width="85%" alt="SWE page with the 3-D shear-wave volume"></p>
-<p align="center"><sub><b>SWE.</b> The stiff Type III inclusion of the CIRS 049 phantom: speeds over 5 m/s (reverberation) dropped, range 2.75 to 5 m/s, <i>Largest blob</i> on.</sub></p>
+<p align="center"><sub><b>SWE.</b> The stiff Type III inclusion of the CIRS 049 phantom: speeds over 5 m/s (reverberation) dropped, range 2.75 to 5 m/s, <i>Largest blob</i> on. The <i>Lesion volume</i> tab measures the inclusion as the paper does (blurred-sphere fit, edge 60% of the way from the local background, protrusions trimmed): 673.9 mm³, 3.30 ± 0.08 m/s here, the same as <code>SWE_Processing</code> to the voxel.</sub></p>
 
 | mode | what it does | matches the MATLAB |
 |---|---|---|
@@ -66,7 +66,7 @@ different angle. Two steps turn those slices into a volume:
 | **Calibration → Cine** | index tabs on a continuous cine (for B-Mode) | `Calibration_GUI_v1` |
 | **B-Mode** | Siemens DICOM cine or Verasonics IQ | `Recon_v1` |
 | **Color Flow** | velocity/speed volume and SIVV flow rate | `Recon_CF_v2` |
-| **SWE** | velocity/quality volume | `Recon_SWE` |
+| **SWE** | velocity/quality volume; **lesion volume** and shear-wave speed (*Lesion volume* tab) | `Recon_SWE`, `SWE_Processing` |
 
 It's the MATLAB **FASTER_Fusion** ported to Python, with the same modes, layouts and numbers
 (the agreement is tabulated under *Validation against MATLAB* below).
@@ -75,11 +75,11 @@ It's the MATLAB **FASTER_Fusion** ported to Python, with the same modes, layouts
 
 ## Install and run
 
-**macOS:** open `FASTER-Fusion-1.2.2-macOS.dmg` and drag **FASTER Fusion** to Applications.
+**macOS:** open `FASTER-Fusion-1.3.0-macOS.dmg` and drag **FASTER Fusion** to Applications.
 The app isn't code-signed, so the first time you open it, **right-click → Open → Open**.
 After that it opens normally.
 
-**Windows:** run `FASTER-Fusion-1.2.2-Setup.exe` (adds Start Menu and optional Desktop shortcuts), or unzip `FASTER-Fusion-1.2.2-Windows.zip` anywhere and run
+**Windows:** run `FASTER-Fusion-1.3.0-Setup.exe` (adds Start Menu and optional Desktop shortcuts), or unzip `FASTER-Fusion-1.3.0-Windows.zip` anywhere and run
 `FASTER Fusion\FASTER Fusion.exe`. See *Building* for how the zip is made.
 
 **Data:** the file dialogs start in your **Data** folder. It's found automatically next to
@@ -177,7 +177,7 @@ SmartScreen prompt. Neither is needed to use the app.
 Release page (the macOS `.dmg`, the Windows `Setup.exe` and the Windows `.zip`):
 
 ```bash
-git tag v1.2.2 && git push origin v1.2.2
+git tag v1.3.0 && git push origin v1.3.0
 ```
 
 The screenshots and GIFs in `docs/img` are regenerated from the real app by
