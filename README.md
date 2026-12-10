@@ -12,6 +12,11 @@ Python needed to run it.
 </p>
 <p align="center"><sub>Colour flow &nbsp;·&nbsp; SWE &nbsp;·&nbsp; B-mode, all reconstructed from phantom scans. Every volume can be dragged, rotated and saved as an MP4.</sub></p>
 
+### Demo video
+
+<p align="center"><a href="docs/FASTER_Fusion_demo_v2.mp4"><img src="docs/img/demo_v2_poster.jpg" width="85%" alt="FASTER Fusion demo video: calibration, B-mode, colour flow, SWE and the SWE lesion volume"></a></p>
+<p align="center"><sub><b><a href="docs/FASTER_Fusion_demo_v2.mp4">▶ Watch the 2-minute demo</a></b>: the app driven on the phantom data of the FASTER-AIR paper. It covers calibration, B-mode (three hypoechoic targets), colour flow with SIVV, and SWE (CIRS 049 Type III). It ends by showing how the SWE lesion volume in the paper is measured.</sub></p>
+
 ## Download
 
 | | |
@@ -176,3 +181,5 @@ git tag v1.2.2 && git push origin v1.2.2
 
 The screenshots and GIFs in `docs/img` are regenerated from the real app by
 `docs/make_media.py` (it needs a desktop session and the `Data` folder).
+The demo video is recorded by `docs/make_demo_paper.py` after its lesion-volume frames are
+rendered in MATLAB by `docs/make_lesion_volume_frames.m` (which uses `SWE_Processing`).

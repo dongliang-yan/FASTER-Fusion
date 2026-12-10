@@ -12,3 +12,4 @@ packaging/icon.iconset/
 *.dmg
 *.zip
 *.exe
+docs/lesion_volume_frames/
