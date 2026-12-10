@@ -474,7 +474,6 @@ class StepReconPage(QtWidgets.QWidget):
             sub.setStyleSheet("color:#777")
             col.addWidget(w); col.addWidget(sub)
             big.addLayout(col)
-        big.addStretch(1)
         r.addLayout(big)
         r.addSpacing(6)
         g = QtWidgets.QGridLayout()
@@ -494,21 +493,24 @@ class StepReconPage(QtWidgets.QWidget):
             g.addWidget(vl, row, 3 * col + 1)
             self.lv_val[k] = vl
         g.setColumnMinimumWidth(2, 14)
-        g.setColumnStretch(5, 1)
         self.w_lstats = QtWidgets.QWidget(); self.w_lstats.setLayout(g)
         r.addWidget(self.w_lstats)
         r.addStretch(1)
-        # one line for what needs saying; the whole text is in its tooltip
+        body.addLayout(r)
+        # the section sits beside the figures, not against the far edge: on a wide
+        # window the spare room collects to the right of it
+        body.addSpacing(18)
+        self.ax_les = ImagePanel("", "Lateral (mm)", "Depth (mm)", lock_aspect=True)
+        self.ax_les.setToolTip("Shear-wave speed through the lesion's centre, with its boundary (gold)")
+        self.ax_les.setFixedWidth(200)
+        body.addWidget(self.ax_les)
+        body.addStretch(1)
+        outer.addLayout(body, 1)
+        # one line for what needs saying, under it all; the whole text is in its tooltip
         self.lb_linfo = ElideLabel("Load a set and a calibration, then press Find lesion.", QtCore.Qt.ElideRight)
         fi = self.lb_linfo.font(); fi.setPointSize(10); self.lb_linfo.setFont(fi)
         self.lb_linfo.setStyleSheet("color:#777")
-        r.addWidget(self.lb_linfo)
-        body.addLayout(r, 1)
-        self.ax_les = ImagePanel("", "Lateral (mm)", "Depth (mm)", lock_aspect=True)
-        self.ax_les.setToolTip("Shear-wave speed through the lesion's centre, with its boundary (gold)")
-        self.ax_les.setFixedWidth(190)
-        body.addWidget(self.ax_les)
-        outer.addLayout(body, 1)
+        outer.addWidget(self.lb_linfo)
         return gb
 
     # ================================================================ selection
