@@ -14,8 +14,8 @@ Python needed to run it.
 
 ### Demo video
 
-<p align="center"><a href="docs/FASTER_Fusion_demo_v2.mp4"><img src="docs/img/demo_v2_poster.jpg" width="85%" alt="FASTER Fusion demo video: calibration, B-mode, colour flow, SWE and the SWE lesion volume"></a></p>
-<p align="center"><sub><b><a href="docs/FASTER_Fusion_demo_v2.mp4">▶ Watch the 2-minute demo</a></b>: the app driven on the phantom data of the FASTER-AIR paper. It covers calibration, B-mode (three hypoechoic targets), colour flow with SIVV, and SWE (CIRS 049 Type III). It ends by showing how the SWE lesion volume in the paper is measured.</sub></p>
+<p align="center"><img src="docs/img/demo.gif" width="100%" alt="FASTER Fusion demo: calibration, B-mode, colour flow, SWE and the SWE lesion volume"></p>
+<p align="center"><sub>The app driven on the phantom data of the FASTER-AIR paper, at double speed. It covers calibration, B-mode (three hypoechoic targets), colour flow with SIVV, and SWE (CIRS 049 Type III). It ends by showing how the SWE lesion volume in the paper is measured. Full-quality video: <a href="docs/FASTER_Fusion_demo_v2.mp4">FASTER_Fusion_demo_v2.mp4</a>.</sub></p>
 
 ## Download
 
