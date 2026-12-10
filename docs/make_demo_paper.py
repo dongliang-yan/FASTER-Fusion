@@ -12,8 +12,9 @@ Data used (the same sets as the paper figures):
     lesion vol.  2_SWE_Stepped/FASTER_Acquisition/Type_3.mat           (Fig. 8/9, via SWE_Processing)
     colour flow  3_ColorFlow_Stepped/2026-11-02_ColorFlow_HighFlowRate/420mlPermin_v1
                  with CF_Calibration_-2+.mat, lateral line 146, Largest blob, SIVV at 70.18 mm  (Fig. 7)
-    B-mode       1_BMode_Cine/2026-11-09_0.25Hz/Phantom_8Vpp_Dark_good/04070551 (hypoechoic), block 1, mirror 20.5 mm
-                 with Calibration_Vascular_8Vpp/TabRow_Calibration_v2_+2-.mat     (Fig. 5)
+    B-mode       1_BMode_Cine/2026-11-09_0.25Hz/Phantom_8Vpp_Dark_good/04070552 (hypoechoic), block 2,
+                 lateral line 146, mirror 20.5 mm, opacity 7.5, linearity 0.85
+                 with Calibration_Vascular_8Vpp/TabRow_Calibration_v2_-2+.mat
 
 Every frame is the real window: Qt draws the widgets, VTK the 3-D view, and the
 two are composited, then a cursor, click ripples and captions are painted on top.
@@ -309,29 +310,35 @@ def main():
             rec.say("2  B-Mode", "a continuous Siemens cine of the CIRS phantom, swept at 0.25 Hz - hypoechoic targets")
             rec.click(centre(win, win.bt_b), lambda: win.set_mode("bmode"), after=0.5)
             b = win.page("bmode")
-            rec.click(centre(win, b.bt_cal), lambda: (b.set_cal(os.path.join(BM, "Calibration_Vascular_8Vpp", "TabRow_Calibration_v2_+2-.mat")),
+            rec.click(centre(win, b.bt_cal), lambda: (b.set_cal(os.path.join(BM, "Calibration_Vascular_8Vpp", "TabRow_Calibration_v2_-2+.mat")),
                                                      tidy_paths(b, data)), after=0.3)
-            rec.click(centre(win, b.bt_scan), lambda: (b.set_scan(os.path.join(BM, "Phantom_8Vpp_Dark_good", "04070551")),
+            rec.click(centre(win, b.bt_scan), lambda: (b.set_scan(os.path.join(BM, "Phantom_8Vpp_Dark_good", "04070552")),
                                                       tidy_paths(b, data)), after=0.3)
             rec.click(centre(win, b.bt_load), lambda: (b.load(), tidy_paths(b, data)), after=0.8)
             rec.say("Mirror depth", "the reflector at 20.5 mm below the probe face")
             rec.click(centre(win, b.sp_mirror), lambda: (b.sp_mirror.setValue(20.5), tidy_paths(b, data)), after=0.8)
             rec.say("Click a sweep block", "the cine is cut into single sweeps at the mirror's turnarounds")
-            bx = float(b.blocks[0].mean())
-            rec.click(data_pt(win, b.ax_map, bx, b.Mdet.shape[0] * 0.5), lambda: b.pick_block(1), after=1.2)
-            rec.say("The 2-D frame", "the three hypoechoic targets, cut through by one lateral line")
-            rec.hold(1.6)
+            bx = float(b.blocks[1].mean())
+            rec.click(data_pt(win, b.ax_map, bx, b.Mdet.shape[0] * 0.5), lambda: b.pick_block(2), after=1.0)
+            rec.say("Pick the lateral line", "line 146: the 2-D frame through the three hypoechoic targets")
+            rec.click(centre(win, b.sp_lat), lambda: (b.sp_lat.setValue(146), b.sp_lat.valueEdited.emit(146)), after=1.6)
             rec.click(centre(win, b.bt_go), lambda: b.display3d(), after=0.6)
+            rec.say("Opacity 7.5, Linearity 0.85", "so the dark targets stand out in the projection")
+            rec.click(centre(win, b.sp_gamma), lambda: (b.sp_gamma.setValue(7.5), b.sp_gamma.valueEdited.emit(7.5)), after=0.5)
+            rec.click(centre(win, b.sp_knee), lambda: (b.sp_knee.setValue(0.85), b.sp_knee.valueEdited.emit(0.85)), after=0.8)
             rec.say("The three hypoechoic targets in 3-D", "maximum-intensity projection: dark targets read best face-on")
             sl = b.sl_rot
             rec.move(slider_pt(win, sl, 0), 0.4)
-            rec.hold(1.0)
-            # rock round the front, turn to the back, rock round it: the targets stay in view
-            path = list(range(0, 21)) + list(range(20, -21, -1)) + list(range(-20, 1))
-            path += list(range(0, 181, 3)) + list(range(180, 201)) + list(range(200, 159, -1)) + list(range(160, 181))
-            rec.move(centre(win, b.view.plotter.interactor), 0.5)   # turned from the view, so the slider's wrap at 0/360 is not a jump
-            for a in path:
-                sl.setValue(a % 360); rec.snap(); rec.emit(1)
+            for a in range(0, 181, 4):                                   # turn to face the targets
+                sl.setValue(a); rec.cursor = slider_pt(win, sl, a); rec.snap(); rec.emit(1)
+            cam = b.view.plotter.camera
+            for i in range(15):                                          # and move in a little
+                cam.zoom(1.3 ** (1 / 15)); rec.snap(); rec.emit(1)
+            rec.hold(1.2)
+            rec.move(centre(win, b.view.plotter.interactor), 0.5)       # turned from the view, not the slider
+            path = list(range(180, 201)) + list(range(200, 159, -1)) + list(range(160, 181))
+            for a in path + path:
+                sl.setValue(a); rec.snap(); rec.emit(1)
             rec.hold(1.6)
 
             # ---------------- 3 colour flow

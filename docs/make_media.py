@@ -161,20 +161,21 @@ def run(win, app):
     def bmode_page():
         win.set_mode("bmode")
         p = win.page("bmode")
-        p.set_cal(os.path.join(bm, "Calibration_Vascular_8Vpp", "TabRow_Calibration_v2_+2-.mat"))
-        p.set_scan(os.path.join(bm, "Phantom_8Vpp_Dark_good", "04070551"))
+        p.set_cal(os.path.join(bm, "Calibration_Vascular_8Vpp", "TabRow_Calibration_v2_-2+.mat"))
+        p.set_scan(os.path.join(bm, "Phantom_8Vpp_Dark_good", "04070552"))
         p.load()
         p.sp_mirror.setValue(20.5)
-        p.pick_block(1)
+        p.pick_block(2)
+        p.sp_lat.setValue(146); p.sp_lat.valueEdited.emit(146)
         p.display3d()
-        p.sl_rot.setValue(180)
+        p.sp_gamma.setValue(7.5); p.sp_gamma.valueEdited.emit(7.5)       # opacity
+        p.sp_knee.setValue(0.85); p.sp_knee.valueEdited.emit(0.85)       # linearity
+        p.sl_rot.setValue(180)                                           # facing the targets
+        p.view.plotter.camera.zoom(1.3)
         pump(app, 1.0)
         save_png(to_pil(grab(app, win)), "bmode.png")
-        frames = rock_frames(app, p.view, 180)
-        save_gif(frames, "bmode_3d_turn.gif", 520, fps=15)
-        os.makedirs(os.path.join(HERE, "bmode_rock_frames"), exist_ok=True)   # for a web video of the same
-        for i, f in enumerate(frames):
-            f.save(os.path.join(HERE, "bmode_rock_frames", f"{i:03d}.png"))
+        p.view.plotter.camera.zoom(1 / 1.3)                              # whole cone in the GIF
+        save_gif(rock_frames(app, p.view, 180, amp=20), "bmode_3d_turn.gif", 520, fps=15)
     step("bmode", bmode_page)
     app.quit()
 
