@@ -21,8 +21,8 @@ Python needed to run it.
 
 | | |
 |---|---|
-| **Windows 10/11** | [**FASTER-Fusion-1.3.0-Setup.exe**](https://github.com/dongliang-yan/FASTER-Fusion/releases/latest): the installer; it adds a Start Menu entry and an optional Desktop shortcut.<br>Or the portable [`-Windows.zip`](https://github.com/dongliang-yan/FASTER-Fusion/releases/latest): unzip anywhere and run `FASTER Fusion.exe`. |
-| **macOS (Apple silicon)** | [**FASTER-Fusion-1.3.0-macOS.dmg**](https://github.com/dongliang-yan/FASTER-Fusion/releases/latest): open it and drag **FASTER Fusion** to Applications. |
+| **Windows 10/11** | [**FASTER-Fusion-1.3.1-Setup.exe**](https://github.com/dongliang-yan/FASTER-Fusion/releases/latest): the installer; it adds a Start Menu entry and an optional Desktop shortcut.<br>Or the portable [`-Windows.zip`](https://github.com/dongliang-yan/FASTER-Fusion/releases/latest): unzip anywhere and run `FASTER Fusion.exe`. |
+| **macOS (Apple silicon)** | [**FASTER-Fusion-1.3.1-macOS.dmg**](https://github.com/dongliang-yan/FASTER-Fusion/releases/latest): open it and drag **FASTER Fusion** to Applications. |
 
 All downloads are on the **[Releases page](https://github.com/dongliang-yan/FASTER-Fusion/releases/latest)**.
 
@@ -75,11 +75,11 @@ It's the MATLAB **FASTER_Fusion** ported to Python, with the same modes, layouts
 
 ## Install and run
 
-**macOS:** open `FASTER-Fusion-1.3.0-macOS.dmg` and drag **FASTER Fusion** to Applications.
+**macOS:** open `FASTER-Fusion-1.3.1-macOS.dmg` and drag **FASTER Fusion** to Applications.
 The app isn't code-signed, so the first time you open it, **right-click → Open → Open**.
 After that it opens normally.
 
-**Windows:** run `FASTER-Fusion-1.3.0-Setup.exe` (adds Start Menu and optional Desktop shortcuts), or unzip `FASTER-Fusion-1.3.0-Windows.zip` anywhere and run
+**Windows:** run `FASTER-Fusion-1.3.1-Setup.exe` (adds Start Menu and optional Desktop shortcuts), or unzip `FASTER-Fusion-1.3.1-Windows.zip` anywhere and run
 `FASTER Fusion\FASTER Fusion.exe`. See *Building* for how the zip is made.
 
 **Data:** the file dialogs start in your **Data** folder. It's found automatically next to
@@ -177,7 +177,7 @@ SmartScreen prompt. Neither is needed to use the app.
 Release page (the macOS `.dmg`, the Windows `Setup.exe` and the Windows `.zip`):
 
 ```bash
-git tag v1.3.0 && git push origin v1.3.0
+git tag v1.3.1 && git push origin v1.3.1
 ```
 
 The screenshots and GIFs in `docs/img` are regenerated from the real app by

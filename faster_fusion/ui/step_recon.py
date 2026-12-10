@@ -429,11 +429,12 @@ class StepReconPage(QtWidgets.QWidget):
         return gb
 
     def _build_lesion(self):
+        """Controls in a row across the top; under them the result - the two numbers
+        large, the figures behind them in a table - and a section through the lesion."""
         gb = QtWidgets.QWidget()
-        lay = QtWidgets.QHBoxLayout(gb)
-        lay.setContentsMargins(4, 2, 4, 2)
-        c = QtWidgets.QGridLayout()
-        c.setVerticalSpacing(3)
+        outer = QtWidgets.QVBoxLayout(gb)
+        outer.setContentsMargins(6, 4, 6, 2)
+        outer.setSpacing(4)
         self.bt_lesion = QtWidgets.QPushButton("Find lesion")
         f = self.bt_lesion.font(); f.setBold(True); self.bt_lesion.setFont(f)
         self.bt_lesion.setToolTip(
@@ -452,35 +453,62 @@ class StepReconPage(QtWidgets.QWidget):
         self.sp_ledge = Spin(10, 95, 60, 5, integer=True, suffix=" %", tip=etip)
         ttip = "Cut off anything joined to the lesion through a neck narrower than this, mm. 0 keeps all."
         self.sp_ltrim = Spin(0, 20, 6, 0.5, 1, tip=ttip)
+        for w in (self.sp_ledge, self.sp_ltrim):
+            w.setMaximumWidth(78)
         self.cb_lshow = QtWidgets.QCheckBox("Show in 3-D"); self.cb_lshow.setChecked(True)
         self.cb_lshow.toggled.connect(lambda v: self._surface3d())
-        for w in (self.dd_lpol, self.sp_ledge, self.sp_ltrim, self.cb_lshow):
-            f2 = w.font(); f2.setBold(False); w.setFont(f2)
-        c.addWidget(self.bt_lesion, 0, 0, 1, 2)
-        c.addWidget(label("Lesion is"), 1, 0); c.addWidget(self.dd_lpol, 1, 1)
-        c.addWidget(label("Edge", etip), 2, 0); c.addWidget(self.sp_ledge, 2, 1)
-        c.addWidget(label("Trim mm", ttip), 3, 0); c.addWidget(self.sp_ltrim, 3, 1)
-        c.addWidget(self.cb_lshow, 4, 0, 1, 2)
-        c.setRowStretch(5, 1)
-        wc = QtWidgets.QWidget(); wc.setLayout(c); wc.setFixedWidth(170)
-        lay.addWidget(wc)
+        outer.addLayout(hbox(self.bt_lesion, label("Lesion is"), self.dd_lpol, label("Edge", etip),
+                             self.sp_ledge, label("Trim mm", ttip), self.sp_ltrim, self.cb_lshow, None))
+
+        body = QtWidgets.QHBoxLayout()
+        body.setSpacing(12)
         r = QtWidgets.QVBoxLayout()
         r.setSpacing(1)
+        big = QtWidgets.QHBoxLayout(); big.setSpacing(26)
         self.lb_lvol = QtWidgets.QLabel("–  mm³")
         self.lb_lsws = QtWidgets.QLabel("–  m/s")
-        for w, sz in ((self.lb_lvol, 17), (self.lb_lsws, 14)):
-            fq = w.font(); fq.setPointSize(sz); fq.setBold(True); w.setFont(fq)
-        self.lb_linfo = QtWidgets.QLabel("Load a set and a calibration, then press Find lesion.")
-        self.lb_linfo.setWordWrap(True)
-        self.lb_linfo.setAlignment(QtCore.Qt.AlignTop | QtCore.Qt.AlignLeft)
+        for w, cap in ((self.lb_lvol, "lesion volume"), (self.lb_lsws, "speed, median ± SD of the core")):
+            fq = w.font(); fq.setPointSize(17); fq.setBold(True); w.setFont(fq)
+            col = QtWidgets.QVBoxLayout(); col.setSpacing(0)
+            sub = QtWidgets.QLabel(cap); fs = sub.font(); fs.setPointSize(10); sub.setFont(fs)
+            sub.setStyleSheet("color:#777")
+            col.addWidget(w); col.addWidget(sub)
+            big.addLayout(col)
+        big.addStretch(1)
+        r.addLayout(big)
+        r.addSpacing(6)
+        g = QtWidgets.QGridLayout()
+        g.setHorizontalSpacing(8); g.setVerticalSpacing(2)
+        self.lv_val = {}
+        keys = [("vox", "Voxels"), ("dia", "Diameter"),
+                ("bg", "Background"), ("E", "Modulus"),
+                ("edge", "Edge"), ("trim", "Trimmed"),
+                ("cen", "Centre"), ("rev", "Reverb. out")]
+        for i, (k, name) in enumerate(keys):
+            row, col = divmod(i, 2)
+            kl = QtWidgets.QLabel(name); kl.setStyleSheet("color:#666")
+            vl = QtWidgets.QLabel("–")
+            fv = vl.font(); fv.setBold(True); vl.setFont(fv)
+            vl.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
+            g.addWidget(kl, row, 3 * col, QtCore.Qt.AlignRight)
+            g.addWidget(vl, row, 3 * col + 1)
+            self.lv_val[k] = vl
+        g.setColumnMinimumWidth(2, 14)
+        g.setColumnStretch(5, 1)
+        self.w_lstats = QtWidgets.QWidget(); self.w_lstats.setLayout(g)
+        r.addWidget(self.w_lstats)
+        r.addStretch(1)
+        # one line for what needs saying; the whole text is in its tooltip
+        self.lb_linfo = ElideLabel("Load a set and a calibration, then press Find lesion.", QtCore.Qt.ElideRight)
         fi = self.lb_linfo.font(); fi.setPointSize(10); self.lb_linfo.setFont(fi)
-        self.lb_linfo.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
-        r.addWidget(self.lb_lvol); r.addWidget(self.lb_lsws); r.addWidget(self.lb_linfo, 1)
-        wr = QtWidgets.QWidget(); wr.setLayout(r)
-        lay.addWidget(wr, 12)
-        self.ax_les = ImagePanel("Through the lesion", "Lateral (mm)", "Depth (mm)", lock_aspect=True)
-        self.ax_les.setToolTip("Shear-wave speed through the lesion's centre, with its boundary")
-        lay.addWidget(self.ax_les, 9)
+        self.lb_linfo.setStyleSheet("color:#777")
+        r.addWidget(self.lb_linfo)
+        body.addLayout(r, 1)
+        self.ax_les = ImagePanel("", "Lateral (mm)", "Depth (mm)", lock_aspect=True)
+        self.ax_les.setToolTip("Shear-wave speed through the lesion's centre, with its boundary (gold)")
+        self.ax_les.setFixedWidth(190)
+        body.addWidget(self.ax_les)
+        outer.addLayout(body, 1)
         return gb
 
     # ================================================================ selection
@@ -1573,8 +1601,9 @@ class StepReconPage(QtWidgets.QWidget):
             return
         self.lesion = None
         self.lb_lvol.setText("–  mm³"); self.lb_lsws.setText("–  m/s")
-        self.lb_lsws.setStyleSheet("")
-        self.lb_linfo.setText("Press Find lesion.")
+        for vl in self.lv_val.values():
+            vl.setText("–")
+        self._lnote("Press Find lesion.")
         self.ax_les.img.clear(); self.ax_les.clear_tag("edge")
         if self.view.plotter is not None:
             self.view._remove("lesion")
@@ -1583,7 +1612,9 @@ class StepReconPage(QtWidgets.QWidget):
         L = self.lesion["L"]
         if not L.ok:
             self.lb_lvol.setText("no lesion"); self.lb_lsws.setText("–  m/s")
-            self.lb_linfo.setText(f"<span style='color:#c0392b'>{L.note}</span>")
+            for vl in self.lv_val.values():
+                vl.setText("–")
+            self._lnote(L.note, warn=True)
             self._set_status("Find lesion: " + L.note)
             self._lesion3d()
             return
@@ -1592,30 +1623,49 @@ class StepReconPage(QtWidgets.QWidget):
         stiff = L.polarity == "stiff"
         self.lb_lvol.setText(f"{L.volume_mm3:.1f}  mm³")
         self.lb_lsws.setText(f"{s['value']:.2f} ± {s['std']:.2f}  m/s")
-        lines = [
-            f"{s['voxels']:,} voxels  ·  sphere-equivalent {L.diameter_mm:.2f} mm",
-            f"median over the {s['core_mm']:g} mm core ± SD  ·  E {s['E_kPa']:.1f} kPa",
-            f"{'stiffer' if stiff else 'softer'} than its {L.background:.2f} m/s background (×{s['ratio']:.2f})",
-            f"edge {L.delta_v:.2f} m/s {'above' if stiff else 'below'} it ({self.sp_ledge.ival()}%)"
-            + (f"  ·  {L.trim['removed_mm3']:.0f} mm³ trimmed" if L.trim.get("removed_mm3", 0) > 0 else ""),
-            f"centre: depth {L.centroid_mm[0]:.1f}, lateral {L.centroid_mm[1]:.1f}, elev. {L.centroid_mm[2]:.1f} mm",
-            f"voxel {v[0]:.3f} × {v[1]:.3f} × {v[2]:.3f} mm  ·  reverberation out: {100 * L.reverb_fraction:.0f}%",
-        ]
+        tr = L.trim.get("removed_mm3", 0)
+        val = {"vox": f"{s['voxels']:,}",
+               "dia": f"{L.diameter_mm:.2f} mm",
+               "bg": f"{L.background:.2f} m/s",
+               "E": f"{s['E_kPa']:.1f} kPa",
+               "edge": f"{'+' if stiff else '−'}{L.delta_v:.2f} m/s",
+               "trim": f"{tr:.0f} mm³" if tr > 0 else "0",
+               "cen": f"{L.centroid_mm[0]:.1f} mm deep",
+               "rev": f"{100 * L.reverb_fraction:.0f}%"}
+        tips = {"vox": f"voxels of {v[0]:.3f} × {v[1]:.3f} × {v[2]:.3f} mm",
+                "dia": "diameter of a sphere of the same volume",
+                "bg": f"the local background under the lesion; the lesion is {'stiffer' if stiff else 'softer'}, "
+                      f"×{s['ratio']:.2f}",
+                "E": "Young's modulus, 3ρc², from the speed",
+                "edge": f"the boundary: {self.sp_ledge.ival()}% of the way from the background to the lesion",
+                "trim": "cut off through a neck narrower than Trim mm",
+                "cen": f"depth {L.centroid_mm[0]:.1f}, lateral {L.centroid_mm[1]:.1f}, elevation "
+                       f"{L.centroid_mm[2]:.1f} mm",
+                "rev": "share of the measured box dropped as reverberation"}
+        for k, t in tips.items():
+            self.lv_val[k].setToolTip(t)
+        for k, t in val.items():
+            self.lv_val[k].setText(t)
         warn = []
         if L.note:
             warn.append(L.note)
         if L.touches_edge:
             warn.append("It touches the edge of the measured box, so its volume is a lower bound.")
-        txt = "<br>".join(lines)
         if warn:
-            txt += "<br><span style='color:#c0392b'>" + " ".join(warn) + "</span>"
-        self.lb_linfo.setText(txt)
+            self._lnote(" ".join(warn), warn=True)
+        else:
+            self._lnote(f"Core: {s['core_mm']:g} mm in, {s['n']:,} voxels  ·  SWE_Processing's method")
         self._lesion_slice()
         self._lesion3d()
         self._set_status(f"Lesion: {L.volume_mm3:.1f} mm³ ({s['voxels']} voxels, sphere-equivalent "
                          f"{L.diameter_mm:.2f} mm), shear-wave speed {s['value']:.3f} ± {s['std']:.3f} m/s "
                          f"over the core, {'stiffer' if stiff else 'softer'} than its "
                          f"{L.background:.2f} m/s background.")
+
+    def _lnote(self, text, warn=False):
+        self.lb_linfo.setText(text)
+        self.lb_linfo.setToolTip(text)
+        self.lb_linfo.setStyleSheet("color:#c0392b" if warn else "color:#777")
 
     @staticmethod
     def _lesion_colour():
@@ -1640,7 +1690,7 @@ class StepReconPage(QtWidgets.QWidget):
         for path in pg.functions.isocurve(m, 0.5, connected=True):
             pth = np.asarray(path, float) - 1
             ax.line("edge", L.x[0] + pth[:, 0] * dx, L.z[0] + pth[:, 1] * dz, color=(255, 199, 13), width=2.2)
-        ax.set_title(f"Elevation {L.y[ky]:.1f} mm")
+        ax.set_title(f"elevation {L.y[ky]:.1f} mm")
         ax.getViewBox().setRange(QtCore.QRectF(L.centroid_mm[1] - 12, L.centroid_mm[0] - 12, 24, 24), padding=0)
 
     def _lesion3d(self):

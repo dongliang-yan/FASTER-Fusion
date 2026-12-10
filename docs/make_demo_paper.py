@@ -3,13 +3,12 @@ on the data of the FASTER-AIR paper, frame by frame, with an animated cursor and
 captions, plus how the SWE lesion volume of the paper is measured (Type III).
 Order: calibration, B-mode, colour flow, SWE, lesion volume.
 
-    1. in MATLAB:  run docs/make_lesion_volume_frames.m   (writes docs/lesion_volume_frames/)
-    2. .venv/bin/python docs/make_demo_paper.py [path/to/Data]
+    .venv/bin/python docs/make_demo_paper.py [path/to/Data]
 
 Data used (the same sets as the paper figures):
     calibration  2_SWE_Stepped/2026-09-23_SWE/Calibration, tabs as in SWE_Calibration_-2+.mat
     SWE          2_SWE_Stepped/2026-09-23_SWE/Phantom                  (Fig. 8, FASTER-AIR Type III)
-    lesion vol.  2_SWE_Stepped/FASTER_Acquisition/Type_3.mat           (Fig. 8/9, via SWE_Processing)
+    lesion vol.  the same SWE set, in the app's Lesion volume tab (SWE_Processing's method, Fig. 8/9)
     colour flow  3_ColorFlow_Stepped/2026-11-02_ColorFlow_HighFlowRate/420mlPermin_v1
                  with CF_Calibration_-2+.mat, lateral line 146, Largest blob, SIVV at 70.18 mm  (Fig. 7)
     B-mode       1_BMode_Cine/2026-11-09_0.25Hz/Phantom_8Vpp_Dark_good/04070552 (hypoechoic), block 2,
@@ -242,8 +241,6 @@ def main():
     args = sys.argv[1:]
     data = args[0] if args else os.path.abspath(os.path.join(HERE, "..", "..", "Data"))
     out = os.path.join(HERE, "FASTER_Fusion_demo_v2.mp4")
-    LV = os.path.join(HERE, "lesion_volume_frames")
-    assert os.path.isfile(os.path.join(LV, "step1.png")), "run make_lesion_volume_frames.m in MATLAB first"
     app = QtWidgets.QApplication(sys.argv[:1])
     f = app.font(); f.setPointSizeF(f.pointSizeF() - 1); app.setFont(f)
     from faster_fusion.ui.main_window import MainWindow
@@ -262,10 +259,6 @@ def main():
     SW = os.path.join(data, "2_SWE_Stepped", "2026-09-23_SWE")
     CFD = os.path.join(data, "3_ColorFlow_Stepped")
     BM = os.path.join(data, "1_BMode_Cine", "2026-11-09_0.25Hz")
-
-    def lv(step, title, sub, secs):
-        rec.say(title, sub)
-        frames_part(rec, LV, f"step{step}.png", int(round(secs * FPS)))
 
     def run():
         try:
@@ -414,23 +407,50 @@ def main():
                 sl.setValue(a % 360); rec.cursor = slider_pt(win, sl, a % 360); rec.snap(); rec.emit(1)
             rec.hold(0.8)
 
-            # ---------------- 5 lesion volume (pre-rendered from SWE_Processing, as in the paper)
+            # ---------------- 5 lesion volume, measured in the app (SWE_Processing's method)
             card(rec, [("5  SWE lesion volume", 40, True, W()),
-                       ("how the inclusion's volume and speed in the paper are measured", 19, False, S()),
-                       ("FASTER-AIR, CIRS 049 Type III - the SWE volume exported from FASTER Fusion", 16, False, S())], 2.4, None)
-            lv(1, "The exported SWE volume", "three planes through the lesion; the hot patches are reverberation", 3.6)
-            lv(2, "Remove reverberation", "a voxel over 5 m/s seeds a patch, followed out to its own edge and dropped (grey)", 3.8)
-            lv(3, "Find the lesion: blurred-sphere fit",
-               "a sphere in a sloping background, blurred, fitted to the speeds: its centre, size, softer or stiffer", 4.2)
-            lv(4, "Draw the boundary", "the joined voxels 60% of the way from the local background to the lesion (white)", 4.0)
-            lv(5, "Trim protrusions", "anything joined on through a narrow neck is cut off (magenta)", 3.6)
-            rec.say("Count the voxels", "plane by plane through the elevation: volume = voxels x voxel volume")
-            frames_part(rec, LV, "count_*.png", 3)
-            last = sorted(f for f in os.listdir(LV) if f.startswith("count_"))[-1]
-            frames_part(rec, LV, last, int(1.4 * FPS))
-            rec.say("The lesion", "its volume and shear wave speed, as reported in the paper")
-            frames_part(rec, LV, "rot_*.png", 1)
-            frames_part(rec, LV, "rot_120.png", int(2.0 * FPS))
+                       ("the inclusion's volume and speed, measured as in the paper", 19, False, S()),
+                       ("FASTER-AIR, CIRS 049 Type III - in the Lesion volume tab of the SWE page", 16, False, S())], 2.4, None)
+            rec.snap()
+            rec.say("Lesion volume tab", "the lesion search of SWE_Processing, the method the paper's volumes were measured with")
+            tb = s.tabs.tabBar()
+            rec.click(QtCore.QPointF(tb.mapTo(win, tb.tabRect(1).center())), lambda: s.tabs.setCurrentIndex(1),
+                      after=1.2)
+            rec.say("Lesion is auto, Edge 60%, Trim 6 mm", "the paper's settings: it works out by itself whether the lesion is stiffer or softer")
+            rec.move(centre(win, s.dd_lpol), 0.5); rec.hold(0.6)
+            rec.move(centre(win, s.sp_ledge), 0.4); rec.hold(0.5)
+            rec.move(centre(win, s.sp_ltrim), 0.4); rec.hold(0.7)
+            rec.say("Find lesion", "on the raw speeds at 0.25 mm voxels - Keep and Range do not change it")
+            rec.click(centre(win, s.bt_lesion), lambda: s.run_lesion(), after=1.0)
+            rec.say("1  Remove reverberation",
+                    "a voxel over 5 m/s seeds a patch, followed out to its own edge and dropped")
+            rec.move(centre(win, s.w_lstats), 0.6); rec.hold(2.6)
+            rec.say("2  Find the lesion: blurred-sphere fit",
+                    "a sphere in a sloping background, blurred, fitted to the speeds: its centre, size, stiffer or softer")
+            rec.hold(3.2)
+            rec.say("3  Draw the boundary, trim protrusions",
+                    "the joined voxels 60% of the way from the local background to the lesion (gold outline)")
+            rec.move(centre(win, s.ax_les), 0.6); rec.hold(3.2)
+            rec.say("4  Count the voxels",
+                    f"volume = {s.lesion['L'].sws['voxels']:,} voxels x voxel volume;  speed = median over the 1 mm core")
+            rec.move(centre(win, s.lb_lvol), 0.6); rec.hold(3.2)
+            rec.say("The lesion in 3-D", "the gold surface on the B-mode - Show in 3-D brings the speed volume back")
+            cam = s.view.plotter.camera
+            rec.move(centre(win, s.view.plotter.interactor), 0.5)
+            for i in range(18):                                        # move in on it
+                cam.zoom(1.7 ** (1 / 18)); s.view.plotter.render(); rec.snap(); rec.emit(1)
+            rec.hold(0.5)
+            sl = s.sl_rot
+            a0 = sl.value()
+            rec.move(slider_pt(win, sl, a0), 0.5)
+            for a in range(a0, a0 + 361, 3):
+                sl.setValue(a % 360); rec.cursor = slider_pt(win, sl, a % 360); rec.snap(); rec.emit(1)
+            rec.hold(0.6)
+            L = s.lesion["L"]
+            rec.say(f"{L.volume_mm3:.1f} mm³,  {L.sws['value']:.2f} ± {L.sws['std']:.2f} m/s",
+                    "the same as the paper's SWE_Processing, to the voxel")
+            rec.move(centre(win, s.lb_lsws), 0.6)
+            rec.hold(3.0)
 
         except Exception:
             import traceback
