@@ -10,7 +10,7 @@ Python needed to run it.
   <img src="docs/img/swe_3d_turn.gif" width="31%" alt="Shear-wave elastography volume rotating in 3-D">
   <img src="docs/img/bmode_3d_turn.gif" width="31%" alt="B-mode volume rotating in 3-D">
 </p>
-<p align="center"><sub>Colour flow &nbsp;·&nbsp; SWE &nbsp;·&nbsp; B-mode, all reconstructed from phantom scans. Every volume can be dragged, rotated and saved as an MP4.</sub></p>
+<p align="center"><sub>Colour flow &nbsp;·&nbsp; SWE &nbsp;·&nbsp; B-mode, all reconstructed from the phantom scans of the FASTER-AIR paper. Every volume can be dragged, rotated and saved as an MP4.</sub></p>
 
 ### Demo video
 
@@ -50,14 +50,15 @@ different angle. Two steps turn those slices into a volume:
 ### Colour flow and flow rate
 
 <p align="center"><img src="docs/img/colorflow.png" width="85%" alt="Colour flow page with the SIVV flow rate"></p>
-<p align="center"><sub><b>Colour flow + SIVV.</b> Velocity or speed volume over B-mode, with the volumetric flow rate: here 148.1 mL/min at 69 mm depth.</sub></p>
+<p align="center"><sub><b>Colour flow + SIVV.</b> Velocity or speed volume over B-mode, with the volumetric flow rate: here 317.9 mL/min through the surface at 70.2 mm depth. <i>Largest blob</i> keeps the vessel and drops the reverberation above it.</sub></p>
 
 ### B-mode
 
 <p align="center"><img src="docs/img/bmode.png" width="85%" alt="B-mode page: pick a sweep block and render it"></p>
-<p align="center"><sub><b>B-mode.</b> Click a sweep block on the cine map, check the 2-D frame, then render it. Reads Siemens DICOM and Verasonics IQ.</sub></p>
+<p align="center"><sub><b>B-mode.</b> Click a sweep block on the cine map, check the 2-D frame, then render it: here the three hypoechoic targets of the CIRS phantom. Reads Siemens DICOM and Verasonics IQ.</sub></p>
 
 <p align="center"><img src="docs/img/swe.png" width="85%" alt="SWE page with the 3-D shear-wave volume"></p>
+<p align="center"><sub><b>SWE.</b> The stiff Type III inclusion of the CIRS 049 phantom: speeds over 5 m/s (reverberation) dropped, range 2.75 to 5 m/s, <i>Largest blob</i> on.</sub></p>
 
 | mode | what it does | matches the MATLAB |
 |---|---|---|
